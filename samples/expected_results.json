@@ -1,0 +1,19 @@
+[
+  {
+    "course": "A",
+    "query": "gradient",
+    "document": "course_a_sample.pdf",
+    "page": 2
+  },
+  {
+    "course": "B",
+    "query": "gradient",
+    "results": []
+  },
+  {
+    "course": "B",
+    "query": "photosynthesis",
+    "document": "course_b_sample.pdf",
+    "page": 1
+  }
+]

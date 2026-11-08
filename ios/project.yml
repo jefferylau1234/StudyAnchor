@@ -1,0 +1,25 @@
+name: StudyAnchor
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  StudyAnchor:
+    type: application
+    platform: iOS
+    sources: [StudyAnchor]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.StudyAnchor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Connect to your local StudyAnchor development server.
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: GeneratedInfo.plist
+      properties:
+        CFBundleDisplayName: StudyAnchor
+        UILaunchScreen: {}
+        NSLocalNetworkUsageDescription: Connect to your local StudyAnchor development server.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
