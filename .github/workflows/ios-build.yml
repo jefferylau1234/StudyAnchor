@@ -1,0 +1,33 @@
+name: StudyAnchor iOS Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Show Xcode version and available schemes
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project ios/StudyAnchor.xcodeproj
+
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild \
+            -project ios/StudyAnchor.xcodeproj \
+            -scheme StudyAnchor \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
