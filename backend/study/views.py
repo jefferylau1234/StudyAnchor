@@ -9,6 +9,10 @@ from .serializers import CourseSerializer, DocumentSerializer
 from .services.pdf_extraction import extract
 from .services.retrieval import search
 
+import logging
+from rest_framework.permissions import IsAuthenticated
+from .services.qa import QAError, answer_question
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def health(request):
@@ -62,3 +66,28 @@ def course_search(request, course_id):
     except ValueError:
         return Response({'detail': 'k must be an integer.'}, status=400)
     return Response({'query': q, 'course_id': course.id, 'results': search(course, q, k)})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def course_ask(request, course_id):
+    course = get_object_or_404(Course, id=course_id, owner=request.user)
+
+    data = request.data
+    question = data.get("question") if isinstance(data, dict) else None
+    if not isinstance(question, str) or not 1 <= len(question.strip()) <= 500:
+        return Response(
+            {"detail": "Question must contain 1–500 characters."},
+            status=400,
+        )
+
+    try:
+        result = answer_question(course, question.strip())
+    except QAError as exc:
+        logging.getLogger(__name__).warning("StudyAnchor QA failed: %s", exc)
+        return Response(
+            {"detail": "The answer service failed. Please try again."},
+            status=502,
+        )
+
+    return Response(result)
