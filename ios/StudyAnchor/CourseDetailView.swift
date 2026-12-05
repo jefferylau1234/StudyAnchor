@@ -10,7 +10,39 @@ struct CourseDetailView: View {
     @State private var busy = false
     @State private var searched = false
     @State private var error = ""
+    private enum CourseTab: Hashable {
+        case materials
+        case ask
+    }
+
+    @State private var selectedTab: CourseTab = .materials
+    @State private var question = ""
+    @State private var submittedQuestion = ""
+    @State private var askResponse: AskResponse?
+    @State private var asking = false
+    @State private var askError: String?
+
     var body: some View {
+        VStack(spacing: 0) {
+            Picker("Course section", selection: $selectedTab) {
+                Text("Materials").tag(CourseTab.materials)
+                Text("Ask").tag(CourseTab.ask)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+
+            switch selectedTab {
+            case .materials:
+                materialsView
+            case .ask:
+                askView
+            }
+        }
+        .navigationTitle(course.name)
+    }
+
+    private var materialsView: some View {
         List {
             Section("PDF documents") {
                 Button(busy ? "Working…" : "Import PDF") { importing = true }.disabled(busy)
@@ -61,6 +93,130 @@ struct CourseDetailView: View {
                 case .failure(let e): error = e.localizedDescription
                 }
             }
+    }
+    private var trimmedQuestion: String {
+        question.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSend: Bool {
+        !asking && !trimmedQuestion.isEmpty && trimmedQuestion.count <= 500
+    }
+
+    private var askView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if submittedQuestion.isEmpty {
+                    Text("Ask a question about this course’s materials.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(submittedQuestion)
+                        .padding(12)
+                        .background(
+                            Color.accentColor.opacity(0.15),
+                            in: RoundedRectangle(cornerRadius: 12)
+                        )
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+
+                if asking {
+                    ProgressView("Looking through this course’s materials…")
+                }
+
+                if let askError {
+                    Text(askError)
+                        .foregroundStyle(.red)
+                }
+
+                if let response = askResponse {
+                    Text(response.answer)
+                        .padding(12)
+                        .background(
+                            Color.secondary.opacity(0.10),
+                            in: RoundedRectangle(cornerRadius: 12)
+                        )
+
+                    switch response.status {
+                    case .insufficientEvidence:
+                        Text("No supporting source found in this course’s materials.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+
+                    case .answered:
+                        ForEach(response.sources) { source in
+                            NavigationLink {
+                                PDFSourceView(api: api, hit: source)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("\(source.document_title) · page \(source.page_number)")
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+
+                                    Text(source.excerpt)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(3)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(10)
+                                .background(
+                                    Color.secondary.opacity(0.10),
+                                    in: RoundedRectangle(cornerRadius: 10)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                if trimmedQuestion.count > 500 {
+                    Text("Questions must be 500 characters or fewer.")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                HStack {
+                    TextField("Ask about this course’s materials", text: $question)
+                        .textFieldStyle(.roundedBorder)
+                        .submitLabel(.send)
+                        .onSubmit { sendQuestion() }
+                        .disabled(asking)
+
+                    Button("Send") { sendQuestion() }
+                        .disabled(!canSend)
+                }
+            }
+            .padding()
+            .background(.regularMaterial)
+        }
+    }
+
+    @MainActor private func sendQuestion() {
+        guard canSend else { return }
+
+        let text = trimmedQuestion
+        submittedQuestion = text
+        question = ""
+        askResponse = nil
+        askError = nil
+        asking = true
+
+        Task { @MainActor in
+            defer { asking = false }
+
+            do {
+                askResponse = try await api.ask(courseID: course.id, question: text)
+            } catch {
+                question = text
+                askError = "Couldn’t get an answer. Please try again."
+                #if DEBUG
+                print("StudyAnchor Ask failed:", (error as NSError).code)
+                #endif
+            }
+        }
     }
     @MainActor private func load() async {
         do { documents = try await api.decode("/api/courses/\(course.id)/documents/",as:[CourseDocument].self); error = "" }

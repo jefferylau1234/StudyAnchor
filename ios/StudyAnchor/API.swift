@@ -4,7 +4,7 @@ struct CourseDocument: Codable, Identifiable {
     let id: Int; let title: String; let status: String
     let page_count: Int; let error_message: String
 }
-struct SearchHit: Codable, Identifiable {
+struct SearchHit: Codable, Identifiable, Sendable {
     var id: String { "\(document_id)-\(page_number)" }
     let course_id: Int; let document_id: Int; let document_title: String
     let page_number: Int; let excerpt: String; let score: Double; let file_path: String
@@ -41,5 +41,32 @@ struct API: Sendable {
         body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: application/pdf\r\n\r\n".utf8))
         body.append(data); body.append(Data("\r\n--\(boundary)--\r\n".utf8))
         _ = try await request("/api/courses/\(course)/documents/", method:"POST", body:body, type:"multipart/form-data; boundary=\(boundary)")
+    }
+}
+
+struct AskResponse: Decodable, Sendable {
+    enum Status: String, Decodable, Sendable {
+        case answered
+        case insufficientEvidence = "insufficient_evidence"
+    }
+
+    let status: Status
+    let answer: String
+    let sources: [SearchHit]
+}
+
+private struct AskRequest: Encodable {
+    let question: String
+}
+
+extension API {
+    func ask(courseID: Int, question: String) async throws -> AskResponse {
+        let body = try JSONEncoder().encode(AskRequest(question: question))
+        let data = try await request(
+            "/api/courses/\(courseID)/ask/",
+            method: "POST",
+            body: body
+        )
+        return try JSONDecoder().decode(AskResponse.self, from: data)
     }
 }
