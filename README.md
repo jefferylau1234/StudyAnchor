@@ -12,6 +12,47 @@ The intended workflow is:
 
 The project uses an existing LLM; training a new language model is outside the initial scope.
 
+
+
+
+
+
+
+
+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
+
+.venv/bin/python manage.py runserver 127.0.0.1:8000
+
+
+.venv/bin/python manage.py changepassword admin
+
+
+
+.venv/bin/python manage.py createsuperuser --username studyanchor_demo
+Email address: jefferylaujeffjljl@gmail.com
+Password: a135246357
+Password (again): 
+Superuser created successfully.
+                                                                                                           
+
+
+
+先設定 key，再重啟 Django
+
+
+printf 'OpenRouter API key: '
+IFS= read -rs OPENROUTER_API_KEY
+printf '\n'
+export OPENROUTER_API_KEY
+
+.venv/bin/python -c 'import os; print("OpenRouter key loaded:", bool(os.getenv("OPENROUTER_API_KEY", "").strip()))'
+
+
+
+
+
+
+
 ## Current status
 The project is at the preparation and preliminary system-design stage. This repository documents the objectives, proposed architecture, identified research references, and development plan. It does not currently provide a runnable iOS application, Django backend, or evaluated RAG pipeline.
 
